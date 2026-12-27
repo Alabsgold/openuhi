@@ -205,6 +205,16 @@
       "contributions": [
         "test"
       ]
+    },
+    {
+      "login": "guirbmuller",
+      "name": "guirbmuller",
+      "avatar_url": "https://avatars.githubusercontent.com/u/72175592?v=4",
+      "profile": "https://github.com/guirbmuller",
+      "contributions": [
+        "data",
+        "bug"
+      ]
     }
   ]
 }
