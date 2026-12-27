@@ -75,7 +75,9 @@ def interactive_map(
     w = _to_wgs84(uhi, city.crs)
     vmax = float(np.nanpercentile(w.values, 98))
     vmin = min(0.0, float(np.nanpercentile(w.values, 2)))
-    bounds = [[float(w.y.min()), float(w.x.min())], [float(w.y.max()), float(w.x.max())]]
+    # Bordes de la imagen, no centros de píxel: con los centros el color queda corrido medio píxel.
+    west, south, east, north = w.rio.bounds()
+    bounds = [[south, west], [north, east]]
     img = w.values if w.y[0] > w.y[-1] else w.values[::-1]
     folium.raster_layers.ImageOverlay(
         image=_rgba(img, vmin, vmax), bounds=bounds, name="Surface heat island (°C)", mercator_project=True

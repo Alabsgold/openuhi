@@ -54,6 +54,17 @@ def test_interactive_map_renders_layers_and_stations(city, rasters):
     assert "Centro: 28.4" in html
 
 
+def test_overlay_covers_the_whole_raster(city, rasters):
+    """La imagen va de borde a borde de los píxeles, no de centro a centro: si no, el color queda corrido."""
+    res = analyze(city, *rasters)
+    overlay = next(
+        x for x in interactive_map(city, res.uhi, res.cells)._children.values()
+        if isinstance(x, folium.raster_layers.ImageOverlay)
+    )
+    west, south, east, north = _to_wgs84(res.uhi, city.crs).rio.bounds()
+    assert np.allclose(overlay.bounds, [[south, west], [north, east]], rtol=0, atol=1e-9)
+
+
 def test_interactive_map_uses_hotspot_tooltip_aliases(city, rasters):
     lst, ndvi = rasters
     res = analyze(city, lst, ndvi)
