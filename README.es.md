@@ -79,13 +79,15 @@ Colab pide una cuenta gratuita de Google.
 
 | Ciudad | País | SUHI urbana media | Área de hotspots | Mapa | Config |
 |---|---|---:|---:|---|---|
+| Belo Horizonte | 🇧🇷 Brasil | 5,29 °C | 38,30 km² | [abrir](https://joaquincuevas.github.io/openuhi/maps/belo_horizonte.html) | [YAML](https://github.com/Joaquincuevas/openuhi/blob/main/src/openuhi/cities/belo_horizonte.yaml) |
 | Concepción | 🇨🇱 Chile | 9,25 °C | 10,25 km² | [abrir](https://joaquincuevas.github.io/openuhi/maps/concepcion.html) | [YAML](https://github.com/Joaquincuevas/openuhi/blob/main/src/openuhi/cities/concepcion.yaml) |
+| Recife | 🇧🇷 Brasil | 7,94 °C | 22,52 km² | [abrir](https://joaquincuevas.github.io/openuhi/maps/recife.html) | [YAML](https://github.com/Joaquincuevas/openuhi/blob/main/src/openuhi/cities/recife.yaml) |
 | Rio de Janeiro | 🇧🇷 Brasil | 7,94 °C | 44,70 km² | [abrir](https://joaquincuevas.github.io/openuhi/maps/rio_de_janeiro.html) | [YAML](https://github.com/Joaquincuevas/openuhi/blob/main/src/openuhi/cities/rio_de_janeiro.yaml) |
 | Santiago | 🇨🇱 Chile | 5,05 °C | 80,64 km² | [abrir](https://joaquincuevas.github.io/openuhi/maps/santiago.html) | [YAML](https://github.com/Joaquincuevas/openuhi/blob/main/src/openuhi/cities/santiago.yaml) |
 | Valparaíso | 🇨🇱 Chile | 3,33 °C | 9,08 km² | [abrir](https://joaquincuevas.github.io/openuhi/maps/valparaiso.html) | [YAML](https://github.com/Joaquincuevas/openuhi/blob/main/src/openuhi/cities/valparaiso.yaml) |
 | **Tu ciudad** | 🌎 | | | [agrégala](#agrega-tu-ciudad-en-5-minutos) | |
 
-<sub>Verano 2024–25, Landsat 8/9. Cerca de la mitad de Concepción es
+<sub>Verano 2024–25, salvo Belo Horizonte (ago–oct 2024) y Recife (oct 2024–ene 2025), Landsat 8/9. Cerca de la mitad de Concepción es
 [estimada](https://joaquincuevas.github.io/openuhi/methodology/#1-land-surface-temperature-lst) (en inglés): el producto satelital tiene un vacío ahí. La temperatura de referencia y la grilla difieren por ciudad, así
 que comparar ciudades es solo indicativo. Fuente:
 [`docs/results.json`](https://github.com/Joaquincuevas/openuhi/blob/main/docs/results.json).</sub>

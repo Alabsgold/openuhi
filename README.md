@@ -83,13 +83,15 @@ Colab needs a free Google account.
 
 | City | Country | Mean urban SUHI | Hotspot area | Map | Config |
 |---|---|---:|---:|---|---|
+| Belo Horizonte | 🇧🇷 Brazil | 5.29 °C | 38.30 km² | [open](https://joaquincuevas.github.io/openuhi/maps/belo_horizonte.html) | [YAML](https://github.com/Joaquincuevas/openuhi/blob/main/src/openuhi/cities/belo_horizonte.yaml) |
 | Concepción | 🇨🇱 Chile | 9.25 °C | 10.25 km² | [open](https://joaquincuevas.github.io/openuhi/maps/concepcion.html) | [YAML](https://github.com/Joaquincuevas/openuhi/blob/main/src/openuhi/cities/concepcion.yaml) |
+| Recife | 🇧🇷 Brazil | 7.94 °C | 22.52 km² | [open](https://joaquincuevas.github.io/openuhi/maps/recife.html) | [YAML](https://github.com/Joaquincuevas/openuhi/blob/main/src/openuhi/cities/recife.yaml) |
 | Rio de Janeiro | 🇧🇷 Brazil | 7.94 °C | 44.70 km² | [open](https://joaquincuevas.github.io/openuhi/maps/rio_de_janeiro.html) | [YAML](https://github.com/Joaquincuevas/openuhi/blob/main/src/openuhi/cities/rio_de_janeiro.yaml) |
 | Santiago | 🇨🇱 Chile | 5.05 °C | 80.64 km² | [open](https://joaquincuevas.github.io/openuhi/maps/santiago.html) | [YAML](https://github.com/Joaquincuevas/openuhi/blob/main/src/openuhi/cities/santiago.yaml) |
 | Valparaíso | 🇨🇱 Chile | 3.33 °C | 9.08 km² | [open](https://joaquincuevas.github.io/openuhi/maps/valparaiso.html) | [YAML](https://github.com/Joaquincuevas/openuhi/blob/main/src/openuhi/cities/valparaiso.yaml) |
 | **Your city** | 🌎 | | | [add it](#add-your-city-in-5-minutes) | |
 
-<sub>Summer 2024–25, Landsat 8/9. About half of Concepción is
+<sub>Summer 2024–25, except Belo Horizonte (Aug–Oct 2024) and Recife (Oct 2024–Jan 2025), Landsat 8/9. About half of Concepción is
 [estimated](https://joaquincuevas.github.io/openuhi/methodology/#1-land-surface-temperature-lst): the satellite product has a gap there. Reference temperature and grid settings differ per city, so
 cross-city comparisons are indicative only. Source:
 [`docs/results.json`](https://github.com/Joaquincuevas/openuhi/blob/main/docs/results.json).</sub>
