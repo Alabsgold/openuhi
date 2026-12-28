@@ -8,6 +8,7 @@ on:
 
 permissions:
   issues: write
+  pull-requests: read  # sin esto la búsqueda de PRs mergeados devuelve 0 y el límite queda en 1
 
 concurrency:
   group: claim-${{ github.event.issue.number }}
