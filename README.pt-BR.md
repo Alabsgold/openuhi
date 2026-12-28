@@ -110,7 +110,7 @@ analysis:
 
 **2.** Teste (opcional, precisa de um clone local): `openuhi run src/openuhi/cities/sao_paulo.yaml --no-osm`
 
-**3.** Abra um pull request. Guia completo: [Add your city](https://joaquincuevas.github.io/openuhi/add-city/).
+**3.** Abra um pull request. Guia completo: [Adicione sua cidade](https://joaquincuevas.github.io/openuhi/add-city.pt-BR/).
 Cidades esperando alguém: [issues `ciudad`](https://github.com/Joaquincuevas/openuhi/labels/ciudad).
 
 ## Como funciona

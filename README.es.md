@@ -110,7 +110,7 @@ analysis:
 
 **2.** Pruébalo (opcional, necesita un clon local): `openuhi run src/openuhi/cities/lima.yaml --no-osm`
 
-**3.** Abre un pull request. Guía completa: [Add your city](https://joaquincuevas.github.io/openuhi/add-city/).
+**3.** Abre un pull request. Guía completa: [Agrega tu ciudad](https://joaquincuevas.github.io/openuhi/add-city.es/).
 Ciudades esperando a alguien: [issues `ciudad`](https://github.com/Joaquincuevas/openuhi/labels/ciudad).
 
 ## Cómo funciona
