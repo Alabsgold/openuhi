@@ -79,9 +79,10 @@ O Colab pede uma conta gratuita do Google.
 
 | Cidade | País | SUHI urbano médio | Área de hotspots | Mapa | Config |
 |---|---|---:|---:|---|---|
-| Concepción | 🇨🇱 Chile | 9,25 °C | 10,31 km² | [abrir](https://joaquincuevas.github.io/openuhi/maps/concepcion.html) | [YAML](https://github.com/Joaquincuevas/openuhi/blob/main/src/openuhi/cities/concepcion.yaml) |
-| Santiago | 🇨🇱 Chile | 5,06 °C | 81,68 km² | [abrir](https://joaquincuevas.github.io/openuhi/maps/santiago.html) | [YAML](https://github.com/Joaquincuevas/openuhi/blob/main/src/openuhi/cities/santiago.yaml) |
-| Valparaíso | 🇨🇱 Chile | 3,32 °C | 9,04 km² | [abrir](https://joaquincuevas.github.io/openuhi/maps/valparaiso.html) | [YAML](https://github.com/Joaquincuevas/openuhi/blob/main/src/openuhi/cities/valparaiso.yaml) |
+| Concepción | 🇨🇱 Chile | 9,25 °C | 10,25 km² | [abrir](https://joaquincuevas.github.io/openuhi/maps/concepcion.html) | [YAML](https://github.com/Joaquincuevas/openuhi/blob/main/src/openuhi/cities/concepcion.yaml) |
+| Rio de Janeiro | 🇧🇷 Brasil | 7,94 °C | 44,70 km² | [abrir](https://joaquincuevas.github.io/openuhi/maps/rio_de_janeiro.html) | [YAML](https://github.com/Joaquincuevas/openuhi/blob/main/src/openuhi/cities/rio_de_janeiro.yaml) |
+| Santiago | 🇨🇱 Chile | 5,05 °C | 80,64 km² | [abrir](https://joaquincuevas.github.io/openuhi/maps/santiago.html) | [YAML](https://github.com/Joaquincuevas/openuhi/blob/main/src/openuhi/cities/santiago.yaml) |
+| Valparaíso | 🇨🇱 Chile | 3,33 °C | 9,08 km² | [abrir](https://joaquincuevas.github.io/openuhi/maps/valparaiso.html) | [YAML](https://github.com/Joaquincuevas/openuhi/blob/main/src/openuhi/cities/valparaiso.yaml) |
 | **Sua cidade** | 🌎 | | | [adicione](#adicione-sua-cidade-em-5-minutos) | |
 
 <sub>Verão 2024–25, Landsat 8/9. Cerca de metade de Concepción é
