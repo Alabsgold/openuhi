@@ -232,6 +232,9 @@ Si OpenUHI te sirve, una ⭐ ayuda a que más ciudades lo encuentren.
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/Sunny77711"><img src="https://avatars.githubusercontent.com/u/182663603?v=4?s=80" width="80px;" alt="Sunny77711"/><br /><sub><b>Sunny77711</b></sub></a><br /><a href="https://github.com/Joaquincuevas/openuhi/commits?author=Sunny77711" title="Tests">⚠️</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/guirbmuller"><img src="https://avatars.githubusercontent.com/u/72175592?v=4?s=80" width="80px;" alt="guirbmuller"/><br /><sub><b>guirbmuller</b></sub></a><br /><a href="https://github.com/Joaquincuevas/openuhi/commits?author=guirbmuller" title="Data">🔣</a> <a href="https://github.com/Joaquincuevas/openuhi/issues?q=author%3Aguirbmuller" title="Bug reports">🐛</a></td>
     </tr>
+    <tr>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/diosmentiras"><img src="https://avatars.githubusercontent.com/u/98366599?v=4?s=80" width="80px;" alt="diosmentiras"/><br /><sub><b>diosmentiras</b></sub></a><br /><a href="https://github.com/Joaquincuevas/openuhi/commits?author=diosmentiras" title="Code">💻</a> <a href="https://github.com/Joaquincuevas/openuhi/commits?author=diosmentiras" title="Tests">⚠️</a></td>
+    </tr>
   </tbody>
 </table>
 
