@@ -18,6 +18,6 @@ jobs:
           pr_message: "Thanks for your first pull request! / *¡Gracias por tu primer PR!*"
           issue_message: |
             Thanks for your first issue! 🌡️ Want to fix it yourself? Comment `/take` (claim-first).
-            Guide: [CONTRIBUTING](https://github.com/Joaquincuevas/openuhi/blob/main/CONTRIBUTING.md).
+            Guide: [CONTRIBUTING](https://github.com/Joaquincuevas/openuhi/blob/main/CONTRIBUTING.en.md).
 
             *¡Gracias por tu primer issue! El español también es bienvenido. Si quieres resolverlo tú, comenta `/take`.*

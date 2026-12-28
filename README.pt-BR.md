@@ -188,14 +188,14 @@ Ou pegue qualquer issue:
    bot a atribui a você (claim-first). Primeiro PR open source? Comece por
    [`first-timers-only`](https://github.com/Joaquincuevas/openuhi/issues?q=is%3Aissue%20state%3Aopen%20label%3Afirst-timers-only%20no%3Aassignee).
 2. **Prepare o ambiente.** Faça fork e clone, e rode os três comandos do
-   [CONTRIBUTING](https://github.com/Joaquincuevas/openuhi/blob/main/CONTRIBUTING.md#preparar-el-entorno) (em espanhol),
+   [CONTRIBUTING](https://github.com/Joaquincuevas/openuhi/blob/main/CONTRIBUTING.pt-BR.md#preparar-o-ambiente),
    ou abra um [Codespace](https://codespaces.new/Joaquincuevas/openuhi) já configurado.
 3. **Envie.** Rode `python -m pytest -q` e abra um pull request com `Closes #N`.
 
 Outras formas de ajudar: 📡 [conectores de estações](https://github.com/Joaquincuevas/openuhi/labels/conector) ·
 🇧🇷 [INMET](https://github.com/Joaquincuevas/openuhi/issues/15) ·
 💬 [Discussions](https://github.com/Joaquincuevas/openuhi/discussions) ·
-📖 [Guia de contribuição](https://github.com/Joaquincuevas/openuhi/blob/main/CONTRIBUTING.md)
+📖 [Guia de contribuição](https://github.com/Joaquincuevas/openuhi/blob/main/CONTRIBUTING.pt-BR.md)
 
 Se o OpenUHI for útil para você, uma ⭐ ajuda mais cidades a encontrá-lo.
 
