@@ -88,6 +88,7 @@ TEXTS = {
                 "Outlined cells are hotspots: groups of urban cells whose surface is significantly hotter "
                 "than the rest of the city (Getis-Ord Gi\\*)."
             ),
+            "Areas with no colour have no valid data for this period. Water is always left blank.",
             "Each city has its own reference and settings, so compare cities with care.",
         ],
         "how_cell": (
@@ -195,6 +196,7 @@ TEXTS = {
                 "Las celdas con borde son zonas calientes: grupos de celdas urbanas con una superficie "
                 "significativamente más caliente que el resto de la ciudad (Getis-Ord Gi\\*)."
             ),
+            "Las zonas sin color no tienen datos válidos en este período. El agua siempre queda en blanco.",
             "Cada ciudad usa su propia referencia y configuración: compara ciudades con cuidado.",
         ],
         "how_cell": (
