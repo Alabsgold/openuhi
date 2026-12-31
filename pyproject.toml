@@ -58,6 +58,7 @@ csv = "openuhi.connectors.csv_stations:CSVStationConnector"
 dmc = "openuhi.connectors.dmc:DMCConnector"
 inamhi = "openuhi.connectors.inamhi:INAMHIConnector"
 inmet = "openuhi.connectors.inmet:INMETConnector"
+sinca = "openuhi.connectors.sinca:SINCAConnector"
 smn = "openuhi.connectors.smn:SMNConnector"
 smn_mx = "openuhi.connectors.smn_mx:SMNMXConnector"
 

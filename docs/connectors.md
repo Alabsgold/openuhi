@@ -13,6 +13,7 @@ temperature.
 | `dmc` | Dirección Meteorológica de Chile | `OPENUHI_DMC_USER`, `OPENUHI_DMC_TOKEN` |
 | `inamhi` | Instituto Nacional de Meteorología e Hidrología (Ecuador) | None |
 | `inmet` | Instituto Nacional de Meteorologia (Brazil) | None |
+| `sinca` | SINCA/MMA (Chile), local hourly air temperature CSV | None |
 | `smn` | Servicio Meteorológico Nacional (Argentina; recent data only, since July 2026) | None |
 | `smn_mx` | Servicio Meteorológico Nacional / CONAGUA (Mexico; ~90-day rolling window) | None |
 
@@ -23,6 +24,36 @@ stations:
   - connector: csv
     options: {path: data/my_stations.csv}
 ```
+
+## Chilean air temperatures from SINCA
+
+Download an hourly air temperature series in °C from [SINCA, Chile's Ministry of the
+Environment (MMA)](https://sinca.mma.gob.cl/). Keep the CSV on your computer. The connector
+reads it locally and needs no credentials.
+
+For a file without coordinates, supply the station code and location in `options`.
+This example uses a fictional station.
+
+```yaml
+stations:
+  - connector: sinca
+    options:
+      path: data/sinca.csv
+      station_id: "007"
+      lat: -33.5
+      lon: -70.5
+```
+
+If the CSV already contains `station_id`, `lat` and `lon`, only `path` is required.
+The optional `name` column supplies the map label.
+
+Use a semicolon-separated file with decimal commas, `FECHA (YYMMDD)` and `HORA (HHMM)`.
+The connector recognizes `Temperatura`, `Temperatura (°C)` or an unnamed third column
+after the date and time. If your file uses another heading, set `temperature_column`
+to that heading in `options`. Check that it contains air temperature before importing it.
+
+The connector assumes a fixed UTC−04:00 clock year-round. It converts observations to UTC
+before filtering by date, so a reading at 20:00 falls on the next UTC day.
 
 ## Write a connector
 

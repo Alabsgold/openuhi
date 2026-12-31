@@ -31,6 +31,7 @@ from openuhi.connectors.inmet import (
     parse_temperature,
     select_latest_members,
 )
+from openuhi.connectors.sinca import parse_sinca_csv
 from openuhi.connectors.smn import BASE as SMN_BASE
 from openuhi.connectors.smn import COLLECTIONS as SMN_COLLECTIONS
 from openuhi.connectors.smn import PAGE_SIZE as SMN_PAGE_SIZE
@@ -261,6 +262,93 @@ def test_dmc_fetch_http_error(monkeypatch, dmc_credentials):
     with pytest.raises(requests.HTTPError) as exc:
         connectors.get("dmc", codes=["330020"]).fetch(BBOX, dt.date(2025, 1, 1), dt.date(2025, 1, 2))
     assert exc.value is error
+
+
+def test_sinca_registered():
+    registered = {ep.name: ep.value for ep in entry_points(group="openuhi.connectors")}
+    assert registered["sinca"] == "openuhi.connectors.sinca:SINCAConnector"
+    assert connectors.get("sinca").description
+
+
+def test_sinca_hourly_temperature():
+    text = (
+        "FECHA (YYMMDD);HORA (HHMM);\n"
+        "250110;0000;-2,5\n"
+        "250110;0700;0,0\n"
+        "250110;0900;\n"
+        "250110;1000;sin dato\n"
+        "250231;1200;28,0\n"
+        "250110;2460;9,0\n"
+    )
+    df = parse_sinca_csv(text, station_id="007", lat=-33.5, lon=-70.5)
+    assert df.station_id.tolist() == ["007", "007"]
+    assert df.name.tolist() == ["007", "007"]
+    assert df.air_temp_c.tolist() == [-2.5, 0.0]
+    assert df.time.tolist() == [pd.Timestamp("2025-01-10T04:00Z"), pd.Timestamp("2025-01-10T11:00Z")]
+
+
+def test_sinca_fetch_filters_utc_dates_and_bbox(tmp_path):
+    path = tmp_path / "sinca.csv"
+    path.write_text(
+        "FECHA;HORA;Temperatura (°C);station_id;name;lat;lon\n"
+        "250109;1959;10,0;01;Parque;-33,5;-70,5\n"
+        "250109;2000;11,5;01;Parque;-33,5;-70,5\n"
+        "250110;1200;20,0;02;Plaza;-30,0;-70,5\n"
+        "250110;1959;18,0;01;Parque;-33,5;-70,5\n"
+        "250110;2000;17,0;01;Parque;-33,5;-70,5\n",
+        encoding="latin-1",
+    )
+    day = dt.date(2025, 1, 10)
+    connector = connectors.get("sinca", path=str(path))
+    g = connector.fetch(BBOX, day, day)
+    assert list(g.columns) == COLUMNS
+    assert g.crs.to_epsg() == 4326
+    assert g.station_id.tolist() == ["01", "01"]
+    assert g.name.tolist() == ["Parque", "Parque"]
+    assert g.air_temp_c.tolist() == [11.5, 18.0]
+    assert g.time.tolist() == [pd.Timestamp("2025-01-10T00:00Z"), pd.Timestamp("2025-01-10T23:59Z")]
+    assert g.geometry.x.tolist() == [-70.5, -70.5]
+    assert g.geometry.y.tolist() == [-33.5, -33.5]
+
+    empty = connector.fetch(QUITO_BBOX, day, day)
+    assert empty.empty and list(empty.columns) == COLUMNS
+    assert empty.crs.to_epsg() == 4326
+
+
+def test_sinca_manual_download_options(tmp_path):
+    path = tmp_path / "sinca.csv"
+    path.write_text("FECHA;HORA;Lectura\n250710;1200;13,2\n", encoding="utf-8-sig")
+    day = dt.date(2025, 7, 10)
+    options = {"path": path, "temperature_column": "Lectura"}
+    with pytest.raises(ValueError, match="path"):
+        connectors.get("sinca").fetch(BBOX, day, day)
+    with pytest.raises(ValueError, match="station_id.*lat.*lon"):
+        connectors.get("sinca", **options).fetch(BBOX, day, day)
+    options.update(station_id="S1", lat=-33.5, lon=-70.5)
+    g = connectors.get("sinca", **options).fetch(BBOX, day, day)
+    assert g.air_temp_c.tolist() == [13.2]
+    assert g.time.iloc[0] == pd.Timestamp("2025-07-10T16:00Z")
+
+
+def test_sinca_does_not_guess_an_unrelated_measurement():
+    with pytest.raises(ValueError, match="temperature_column"):
+        parse_sinca_csv("FECHA;HORA;Humedad\n250110;1200;55\n", station_id="S1", lat=-33, lon=-70)
+
+
+def test_sinca_does_not_assign_one_location_to_multiple_stations():
+    text = "FECHA;HORA;TEMP;station_id\n250110;1200;22,1;A\n250110;1200;23,5;B\n"
+    with pytest.raises(ValueError, match="station_id"):
+        parse_sinca_csv(text, station_id="A", lat=-33.5, lon=-70.5)
+
+
+def test_sinca_missing_readings_keep_the_standard_schema(tmp_path):
+    path = tmp_path / "sinca.csv"
+    path.write_text("FECHA;HORA;TEMP\n250110;1200;-9999\n250110;1300;\n", encoding="utf-8")
+    connector = connectors.get("sinca", path=path, station_id="007", lat=-33.5, lon=-70.5)
+    day = dt.date(2025, 1, 10)
+    g = connector.fetch(BBOX, day, day)
+    assert g.empty and list(g.columns) == COLUMNS
+    assert g.crs.to_epsg() == 4326
 
 
 def test_inamhi_registered():
