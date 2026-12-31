@@ -123,13 +123,65 @@ What is compared, and what is not:
 
 Published checks and their limits are on the [validation](validation.md) page.
 
+## 9. Night-time surface heat island (optional)
+
+The night-time layer is opt-in and off by default. It uses the MODIS Land Surface Temperature/Emissivity
+Daily Collection 6.1 product (`modis-11A1-061` on Microsoft Planetary Computer), band `LST_Night_1km`,
+which is daily at 1 km on the MODIS sinusoidal grid (~926.6 m pixels; 1200 × 1200 pixels per 10° tile):
+
+```yaml
+analysis:
+  night:
+    enabled: true
+    platforms: [aqua]      # Aqua MYD11A1 (~01:30 local solar time)
+    # platforms: [terra]   # optional Terra MOD11A1 (~22:30 local solar time)
+```
+
+Aqua (`MYD11A1`) is the default; Terra (`MOD11A1`) is optional. Terra and Aqua passes are 4–5 hours apart
+(early night versus after midnight), so OpenUHI never mixes them in one median and rejects a configuration
+that selects both platforms. Product details and the QC bit definitions are in the
+[LP DAAC MOD11A1 v6.1](https://lpdaac.usgs.gov/products/mod11a1v061/) and
+[LP DAAC MYD11A1 v6.1](https://lpdaac.usgs.gov/products/myd11a1v061/) product pages,
+the [NASA LAADS MOD11A1](https://ladsweb.modaps.eosdis.nasa.gov/missions-and-measurements/products/MOD11A1/)
+and [NASA LAADS MYD11A1](https://ladsweb.modaps.eosdis.nasa.gov/missions-and-measurements/products/MYD11A1/)
+product pages, and the
+[MODIS Land Surface Temperature Products User's Guide](https://lpdaac.usgs.gov/documents/715/MOD11_User_Guide_V61.pdf).
+Nominal local overpass times come from the NASA
+[MODIS design](https://modis.gsfc.nasa.gov/about/design.php),
+[NASA Terra](https://science.nasa.gov/mission/terra/) and
+[NASA Aqua](https://science.nasa.gov/mission/aqua/) mission pages.
+
+\[ T_{°C} = DN \times 0.02 - 273.15 \]
+
+with `DN = 0` treated as fill/nodata. `QC_Night` is applied as follows:
+
+| `QC_Night` bits | Meaning | Decision |
+|---|---|---|
+| 0–1 | Mandatory QA | Keep 0 (good quality) and 1 (other quality); drop 2 (no LST due to clouds) and 3 (no LST for other reasons). |
+| 6–7 | LST error flag | Keep 0 (≤ 1 K), 1 (≤ 2 K) and 2 (≤ 3 K); drop 3 (> 3 K). |
+
+Fill/nodata pixels are also dropped. The remaining valid night pixels are combined as a temporal median
+over the city period and loaded onto the 30 m city grid like Landsat (water masked with WorldCover). The
+native MODIS pixels are still ~1 km, however: resampling them to 30 m does **not** add detail. Landsat's
+~100 m thermal band (resampled to a 30 m working grid) and MODIS 1 km answer different questions: the night
+layer describes a neighbourhood-scale pattern, not block-level detail.
+
+For the `green` reference, NDVI (Sentinel-2, 30 m) and the night LST are both averaged onto the **actual
+native 1 km MODIS sinusoidal pixels**. A MODIS cell is green only when its averaged NDVI reaches `ndvi_min`;
+a single green 30 m pixel inside a mostly built 1 km MODIS cell does not qualify. With fewer than 50 green
+MODIS pixels the reference falls back to the configured percentile, as in the daytime method. The config
+option `analysis.night.platforms` accepts one platform only (`aqua` or `terra`); selecting both raises an
+error. When disabled, no MODIS request is made and the outputs are unchanged.
+
 ## Limitations
 
 - LST is the temperature of roofs and pavement, **not** of the air people breathe.
 - Landsat passes in the late morning (descending sun-synchronous orbit; about 09:50 mean solar time at
   33–37° S, while civil clock time depends on time zone and daylight saving — in the published Chilean summer
   scenes, 14:33 UTC / 11:33 local over Santiago, 14:33–14:39 UTC over Valparaíso and 14:40–14:41 UTC over
-  Concepción), so the night-time heat island is not observed.
+  Concepción), so the default daytime map does not observe the night-time heat island. The optional night
+  layer uses MODIS night LST (Aqua ~01:30 by default, Terra ~22:30 optionally) at ~1 km native resolution;
+  it is a neighbourhood-scale pattern, not 30 m detail, and is off by default.
 - Bare peri-urban soil can be hotter than the city in summer; hence the urban mask.
 - OpenStreetMap coverage varies between cities, which affects the context metrics.
 - Population counts are modelled estimates of where people sleep, not a direct count and not where people are
@@ -140,7 +192,8 @@ Published checks and their limits are on the [validation](validation.md) page.
 
 ## Data sources
 
-USGS/NASA Landsat, ESA Copernicus Sentinel-2 and ESA WorldCover via
+USGS/NASA Landsat, NASA LP DAAC MODIS LST v6.1 (MOD11A1/MYD11A1, optional night layer), ESA Copernicus
+Sentinel-2 and ESA WorldCover via
 [Microsoft Planetary Computer](https://planetarycomputer.microsoft.com/); © OpenStreetMap
 contributors (ODbL); [WorldPop Global 2 R2025A](https://hub.worldpop.org/geodata/listing?id=135)
 (University of Southampton, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).

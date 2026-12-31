@@ -37,6 +37,7 @@ Para cada cidade você recebe:
 - `cells.geojson`: células com intensidade de calor, marcação de hotspot, NDVI e frações de verde e edificação.
 - `uhi.tif`: raster de intensidade de calor.
 - `summary.json`: intensidade média, p95 e máxima, número e área de hotspots.
+- `uhi_night.tif`: raster opcional de intensidade de calor noturna (MODIS 1 km, com `analysis.night.enabled: true`).
 
 ## Por que importa
 
@@ -165,7 +166,9 @@ class MinhaRede(StationConnector):
 ## Limitações
 
 - A temperatura de superfície **não** é a temperatura do ar: mede telhados e pavimento.
-- O Landsat passa no meio da manhã, então a ilha de calor noturna não é observada.
+- O Landsat passa no meio da manhã, então o mapa padrão mostra apenas o calor diurno. Uma camada noturna
+  opcional de MODIS a 1 km (Aqua por padrão, Terra opcional; desativada por padrão) mostra um padrão noturno
+  em escala de bairro.
 - Os resultados ainda não foram validados com estações
   ([#29](https://github.com/Joaquincuevas/openuhi/issues/29)).
 
@@ -261,5 +264,5 @@ Use *Cite this repository* no GitHub, ou veja
 
 ## Licença
 
-MIT. Dados: USGS/NASA Landsat, ESA Copernicus Sentinel-2 e WorldCover, © colaboradores do OpenStreetMap
+MIT. Dados: USGS/NASA Landsat, NASA MODIS LST v6.1, ESA Copernicus Sentinel-2 e WorldCover, © colaboradores do OpenStreetMap
 (ODbL).

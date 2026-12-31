@@ -150,6 +150,48 @@ class ReferenceConfig:
             raise ValueError(f"reference.percentile debe estar entre 0 y 100: {self.percentile!r}")
 
 
+NIGHT_PLATFORMS = ("aqua", "terra")
+
+
+@dataclass(frozen=True)
+class NightConfig:
+    """Capa opcional de LST nocturna MODIS (Aqua MYD11A1 o Terra MOD11A1).
+
+    Desactivada por defecto. Solo se puede elegir una plataforma: Terra (~22:30)
+    y Aqua (~01:30) pasan con 4-5 h de diferencia y no se deben mezclar en una
+    misma mediana. Aqua es la opción por defecto.
+    """
+
+    enabled: bool = False
+    platforms: tuple[str, ...] = ("aqua",)
+
+    def __post_init__(self) -> None:
+        raw = (self.platforms,) if isinstance(self.platforms, str) else tuple(self.platforms)
+        if not raw:
+            raise ValueError(
+                "analysis.night.platforms debe incluir una plataforma: aqua o terra"
+            )
+        bad = [p for p in raw if p not in NIGHT_PLATFORMS]
+        if bad:
+            raise ValueError(
+                "analysis.night.platforms inválido: "
+                + ", ".join(map(repr, bad))
+                + f". Usa una de: {', '.join(NIGHT_PLATFORMS)}"
+            )
+        unique = tuple(dict.fromkeys(raw))
+        if len(unique) > 1:
+            raise ValueError(
+                "analysis.night.platforms debe seleccionar una sola plataforma "
+                "(aqua o terra); no se pueden mezclar Terra y Aqua en una misma mediana"
+            )
+        object.__setattr__(self, "platforms", unique)
+
+    @property
+    def platform(self) -> str:
+        """Plataforma seleccionada (``aqua`` o ``terra``)."""
+        return self.platforms[0]
+
+
 @dataclass(frozen=True)
 class AnalysisConfig:
     resolution: int = 30  # m, resolución de trabajo (Landsat TIRS remuestreado)
@@ -160,6 +202,7 @@ class AnalysisConfig:
     road_min: float = 10.0  # …si además tiene menos calles que esto (km/km²): hay barrios sin casas mapeadas
     pop_min: float = 100.0  # …y menos residentes estimados por celda (bajo esto puede ser derrame del modelo)
     reference: ReferenceConfig = field(default_factory=ReferenceConfig)
+    night: NightConfig = field(default_factory=NightConfig)
 
 
 @dataclass(frozen=True)
@@ -229,7 +272,19 @@ class CityConfig:
         period = Period(_date(p["start"]), _date(p["end"]))
         a = dict(d.pop("analysis", {}) or {})
         ref = ReferenceConfig(**(a.pop("reference", {}) or {}))
-        analysis = AnalysisConfig(reference=ref, **a)
+        raw_night = a.pop("night", None) or {}
+        if not isinstance(raw_night, dict):
+            raise TypeError("analysis.night debe ser un objeto con enabled y platforms")
+        raw_night = dict(raw_night)
+        if "platform" in raw_night:
+            if "platforms" in raw_night:
+                raise ValueError("analysis.night: usa 'platforms' o 'platform', no ambos")
+            raw_night["platforms"] = (raw_night.pop("platform"),)
+        try:
+            night = NightConfig(**raw_night)
+        except TypeError as exc:
+            raise ValueError(f"analysis.night inválido: {exc}") from exc
+        analysis = AnalysisConfig(reference=ref, night=night, **a)
         stations = tuple(StationSource(**s) for s in d.pop("stations", []) or [])
         return cls(
             bbox=tuple(float(v) for v in d.pop("bbox")),  # type: ignore[arg-type]

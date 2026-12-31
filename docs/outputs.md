@@ -40,7 +40,24 @@ Built in `openuhi.pipeline.analyze()` (merging `openuhi.analysis.uhi.summary()` 
 | `n_landsat_scenes` | count or `null` | Number of Landsat scenes from `lst.attrs["n_scenes"]` (`null` if unset). |
 | `estimated_frac` | fraction (0–1) | **Estimated pixels only:** Mean `estimated` fraction over non-null `lst` pixels, rounded to 3 decimals. |
 | `estimated_rmse_c` | °C or `null` | **Estimated pixels only:** Gap-fill RMSE from `lst.attrs["gap_rmse_c"]` (not rounded in code). |
+| `night` | object | **Night layer only:** Night-time SUHI summary, present only when `analysis.night.enabled: true`. See the `night` block below. |
 | `validation` | object or `null` | **Stations only:** Agreement between water-masked composite LST and period-mean station air temperature. Omitted when the run has no station data. `null` when stations exist but fewer than 3 valid pairs remain. |
+
+When the optional night layer is enabled, `night` contains:
+
+| Field | Unit | Meaning |
+|---|---|---|
+| `platform` | string | MODIS platform used: `"aqua"` (default, `MYD11A1`) or `"terra"` (`MOD11A1`). Terra and Aqua are never mixed. |
+| `platforms` | list | One-element list with the selected platform. |
+| `n_scenes` | count | Number of MODIS `modis-11A1-061` scenes in the period median. |
+| `source` | string | `"MODIS MOD11A1/MYD11A1 v6.1 LST_Night_1km"`. |
+| `native_resolution` | string | Native MODIS grid description: `"1 km (MODIS sinusoidal, ~926.6 m)"`. |
+| `native_resolution_m` | m | Native MODIS sinusoidal pixel size, 926.625 m. |
+| `reference_temperature_c` | °C | Night reference temperature, rounded to 2 decimals. |
+| `reference_method` | string | `"green"` or `"percentile"` fallback for the night layer. |
+| `uhi_mean_c` | °C | Mean pixel-level night SUHI across valid night LST pixels. |
+| `uhi_p95_c` | °C | 95th percentile of pixel-level night SUHI. |
+| `uhi_max_c` | °C | Maximum pixel-level night SUHI. |
 
 When `validation` is an object it contains:
 
@@ -75,3 +92,13 @@ Created by `grid_cells()`, optionally enriched by `add_urban_metrics()` and `add
 | `road_density_km_km2` | km/km² | **OpenStreetMap only:** Length of OSM roads per square kilometer inside the cell (`add_urban_metrics()`). |
 | `pop` | people (or `NaN`/null) | **Population only:** Area-weighted population count summed into the cell (`add_population()`). |
 | `geometry` | GeoJSON polygon | Cell polygon in `EPSG:4326`. |
+
+## `uhi_night.tif` (optional)
+
+Written only when `analysis.night.enabled: true` (see [Methodology](methodology.md#9-night-time-surface-heat-island-optional)).
+It is the night-time SUHI raster in °C on the city work grid, computed from the selected MODIS platform's
+`LST_Night_1km` (Aqua `MYD11A1` by default, or Terra `MOD11A1`), water-masked with WorldCover and minus the
+night reference temperature. The data are resampled from native MODIS sinusoidal pixels of ~926.6 m (~1 km);
+the 30 m output grid does not add detail, and the pattern is neighbourhood-scale. The GeoTIFF tags state
+`native_resolution`, `native_resolution_m`, `platform`, `source`, `reference_temperature_c`,
+`reference_method` and `n_scenes`. The night layer does not produce night `cells.geojson` or a separate map.

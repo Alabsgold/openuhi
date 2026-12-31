@@ -37,9 +37,9 @@ See [Micro-islands: Getis-Ord Gi*](methodology.md#5-micro-islands-getis-ord-gi) 
 
 ## 6. Does OpenUHI measure air temperature or nighttime heat?
 
-No. OpenUHI measures land surface temperature from late-morning Landsat observations. It does not directly measure the air temperature people breathe or capture nighttime heat patterns.
+Not by default. OpenUHI measures land surface temperature from late-morning Landsat observations; it does not directly measure the air temperature people breathe. An optional night-time layer (off by default) maps MODIS night LST at ~1 km native resolution (Aqua ~01:30 by default, Terra ~22:30 optionally) to show a neighbourhood-scale night-time surface heat island. It is still surface temperature, not air temperature.
 
-See [Validation against station air temperature](methodology.md#8-validation-against-station-air-temperature) and [Limitations](methodology.md#limitations).
+See [Night-time surface heat island](methodology.md#9-night-time-surface-heat-island-optional), [Validation against station air temperature](methodology.md#8-validation-against-station-air-temperature) and [Limitations](methodology.md#limitations).
 
 ## 7. Can OpenUHI estimate population exposure?
 
