@@ -36,6 +36,7 @@ For each city you get:
 - `cells.geojson`: grid cells with heat intensity, hotspot flag, NDVI, green and built fractions.
 - `uhi.tif`: heat intensity raster.
 - `summary.json`: mean, p95 and max intensity, hotspot count and area.
+- `uhi_night.tif`: optional night-time heat intensity raster (MODIS 1 km, when `analysis.night.enabled: true`).
 
 ## Why it matters
 
@@ -169,7 +170,9 @@ class MyNetwork(StationConnector):
 ## Limitations
 
 - Surface temperature is **not** air temperature: it measures roofs and pavement.
-- Landsat passes in the late morning, so the night-time heat island is not observed.
+- Landsat passes in the late morning, so the default map shows daytime heat only. An optional MODIS 1 km
+  night-time layer (Aqua by default, Terra optional; off by default) shows a neighbourhood-scale night-time
+  surface heat island.
 - Results have not yet been validated against station measurements
   ([#29](https://github.com/Joaquincuevas/openuhi/issues/29)).
 
@@ -264,5 +267,5 @@ Use *Cite this repository* on GitHub, or see
 
 ## License
 
-MIT. Data: USGS/NASA Landsat, ESA Copernicus Sentinel-2 and WorldCover, © OpenStreetMap contributors
+MIT. Data: USGS/NASA Landsat, NASA MODIS LST v6.1, ESA Copernicus Sentinel-2 and WorldCover, © OpenStreetMap contributors
 (ODbL).

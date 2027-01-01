@@ -23,6 +23,16 @@ LST_SCALE = 0.00341802
 LST_OFFSET = 149.0
 KELVIN = 273.15
 
+# MODIS Collection 6.1 LST diaria (modis-11A1-061): LST_Night_1km DN * 0.02 K
+MODIS_COLLECTION = "modis-11A1-061"
+MODIS_LST_SCALE = 0.02
+MODIS_PLATFORM_PREFIX = {"aqua": "MYD11A1", "terra": "MOD11A1"}
+MODIS_NIGHT_SOURCE = "MODIS MOD11A1/MYD11A1 v6.1 LST_Night_1km"
+MODIS_NATIVE_RESOLUTION = "1 km (MODIS sinusoidal, ~926.6 m)"
+# Rejilla sinusoidal MODIS: 1200 x 1200 pixeles por tile de 10 grados, esfera R=6371007.181 m
+MODIS_RESOLUTION_M = 926.6254331383334
+MODIS_SINUSOIDAL = "+proj=sinu +R=6371007.181 +units=m +no_defs"
+
 # Constantes térmicas de la banda 10 (K1, K2), del MTL de cada satélite
 _B10_K = {"landsat-8": (774.8853, 1321.0789), "landsat-9": (799.0284, 1329.2405)}
 # Escala de las bandas intermedias de temperatura superficial; nodata = -9999
@@ -112,6 +122,212 @@ def load_lst(city: CityConfig, items: list | None = None) -> xr.DataArray:
     out = lst.median("time", skipna=True).compute()
     out.name = "lst"
     out.attrs.update(units="degC", n_scenes=len(items), source="Landsat 8/9 C2 L2 ST_B10")
+    return out
+
+
+def _night_platform(
+    city: CityConfig, platform: str | None = None, platforms: object | None = None
+) -> str:
+    """Valida y devuelve la plataforma MODIS nocturna (``aqua`` o ``terra``)."""
+    if platforms is not None:
+        if platform is not None:
+            raise ValueError("Usa platform o platforms, no ambos")
+        platform = platforms
+    if platform is None:
+        return city.analysis.night.platform
+    if not isinstance(platform, str):
+        values = tuple(platform)
+        if len(set(values)) != 1:
+            raise ValueError(
+                "Solo se puede usar una plataforma MODIS nocturna (aqua o terra); "
+                "no se pueden mezclar Terra y Aqua en una misma mediana"
+            )
+        platform = values[0]
+    p = platform.strip().lower()
+    if p not in MODIS_PLATFORM_PREFIX:
+        raise ValueError(
+            f"Plataforma MODIS nocturna inválida: {platform!r}. Usa: aqua o terra"
+        )
+    return p
+
+
+def _night_item_platform(item) -> str | None:
+    item_id = getattr(item, "id", None)
+    if not isinstance(item_id, str):
+        return None
+    upper = item_id.upper()
+    for name, prefix in MODIS_PLATFORM_PREFIX.items():
+        if upper.startswith(prefix):
+            return name
+    return None
+
+
+def search_lst_night(
+    city: CityConfig, platform: str | None = None, platforms: object | None = None
+) -> list:
+    """Escenas MODIS LST/E diaria (v6.1) de una sola plataforma para la ciudad.
+
+    Aqua (``MYD11A1``, ~01:30 hora solar local) es la plataforma por defecto;
+    Terra (``MOD11A1``, ~22:30) es opcional. Nunca se mezclan Terra y Aqua.
+    """
+    p = _night_platform(city, platform, platforms)
+    items = _catalog().search(
+        collections=[MODIS_COLLECTION],
+        bbox=city.bbox,
+        datetime=city.period.stac,
+    ).item_collection()
+    return [item for item in items if _night_item_platform(item) == p]
+
+
+def modis_night_to_celsius(dn: xr.DataArray) -> xr.DataArray:
+    """``LST_Night_1km`` DN -> °C según MODIS v6.1 (escala 0.02 K). DN = 0 es nodata."""
+    t = dn.where(dn > 0) * MODIS_LST_SCALE - KELVIN
+    t.attrs["units"] = "degC"
+    return t
+
+
+def modis_qc_night_mask(qc: xr.DataArray) -> xr.DataArray:
+    """True donde ``QC_Night`` permite usar la LST nocturna.
+
+    Definición de bits del producto MOD11A1/MYD11A1 Collection 6.1 (MODIS LST
+    User's Guide): bits 0-1 = QA obligatorio (0 bueno, 1 otra calidad, 2 sin
+    LST por nubes, 3 sin LST por otros motivos); bits 6-7 = error de LST
+    (0 <= 1 K, 1 <= 2 K, 2 <= 3 K, 3 > 3 K). Se conservan QA 0 y 1 y se
+    descartan QA 2 y 3, el relleno/nodata y los píxeles con error > 3 K.
+    """
+    q = qc.fillna(255).astype("uint8")
+    mandatory = q & 0b11
+    lst_error = (q >> 6) & 0b11
+    return (mandatory <= 1) & (lst_error < 3)
+
+
+def load_lst_night(
+    city: CityConfig,
+    items: list | None = None,
+    platform: str | None = None,
+    platforms: object | None = None,
+) -> xr.DataArray:
+    """Mediana temporal de LST nocturna MODIS (°C) en la grilla de la ciudad.
+
+    Carga ``LST_Night_1km`` y ``QC_Night`` de ``modis-11A1-061`` para una sola
+    plataforma (Aqua por defecto, Terra opcional), convierte a °C y enmascara
+    relleno, QA obligatorio 2/3 y error de LST > 3 K. La resolución nativa de
+    MODIS es de ~1 km en la rejilla sinusoidal (~926.6 m); remuestrearla a la
+    grilla de la ciudad no agrega detalle.
+    """
+    from odc.stac import load
+
+    p = _night_platform(city, platform, platforms)
+    if items is None:
+        items = search_lst_night(city, p)
+    else:
+        items = list(items)
+        tagged = [_night_item_platform(item) for item in items]
+        if any(tag is not None for tag in tagged):
+            # Nunca mezclar plataformas aunque el caller pase items de ambas.
+            items = [item for item, tag in zip(items, tagged) if tag == p]
+    if not items:
+        raise RuntimeError(f"Sin escenas MODIS para {city.slug} en {city.period.stac}")
+    ds = load(
+        items,
+        bands=["LST_Night_1km", "QC_Night"],
+        bbox=city.bbox,
+        crs=city.crs,
+        resolution=city.analysis.resolution,
+        groupby="solar_day",
+        chunks={},
+    )
+    lst = modis_night_to_celsius(ds["LST_Night_1km"]).where(
+        modis_qc_night_mask(ds["QC_Night"])
+    )
+    out = lst.median("time", skipna=True).compute()
+    out.name = "lst_night"
+    out.attrs.update(
+        units="degC",
+        n_scenes=len(items),
+        source=MODIS_NIGHT_SOURCE,
+        platform=p,
+        native_resolution=MODIS_NATIVE_RESOLUTION,
+        native_resolution_m=MODIS_RESOLUTION_M,
+    )
+    return out
+
+
+def _modis_grid_template(city: CityConfig) -> xr.DataArray:
+    """Plantilla vacía de la rejilla nativa sinusoidal MODIS que cubre ``city.bbox``."""
+    import math
+
+    import rioxarray  # noqa: F401
+    from pyproj import CRS, Transformer
+    from rasterio.transform import from_origin
+
+    crs = CRS.from_proj4(MODIS_SINUSOIDAL)
+    transformer = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
+    x0, y0, x1, y1 = city.bbox
+    xs: list[float] = []
+    ys: list[float] = []
+    steps = 16
+    for i in range(steps + 1):
+        t = i / steps
+        for lon, lat in (
+            (x0 + (x1 - x0) * t, y0),
+            (x0 + (x1 - x0) * t, y1),
+            (x0, y0 + (y1 - y0) * t),
+            (x1, y0 + (y1 - y0) * t),
+        ):
+            px, py = transformer.transform(lon, lat)
+            xs.append(px)
+            ys.append(py)
+    res = MODIS_RESOLUTION_M
+    i0 = math.floor(min(xs) / res)
+    i1 = math.ceil(max(xs) / res)
+    j0 = math.floor(min(ys) / res)
+    j1 = math.ceil(max(ys) / res)
+    width = max(1, i1 - i0)
+    height = max(1, j1 - j0)
+    west = i0 * res
+    north = j1 * res
+    template = xr.DataArray(
+        np.zeros((height, width), dtype="float32"),
+        dims=("y", "x"),
+        coords={
+            "y": north - (np.arange(height) + 0.5) * res,
+            "x": west + (np.arange(width) + 0.5) * res,
+        },
+    )
+    return template.rio.write_crs(crs).rio.write_transform(
+        from_origin(west, north, res, res)
+    )
+
+
+def modis_pixel_average(data: xr.DataArray, city: CityConfig) -> xr.DataArray:
+    """Promedio de ``data`` en cada píxel nativo sinusoidal MODIS (~926.6 m).
+
+    Reprojects/averages valid 30 m values (not nearest-neighbour or a threshold
+    on 30 m green pixels) onto the actual MODIS 1 km grid. NaN/nodata pixels do
+    not contribute to the per-cell average.
+    """
+    import rioxarray  # noqa: F401
+    from rasterio.enums import Resampling
+
+    src = data
+    if src.rio.crs is None:
+        src = src.rio.write_crs(city.crs)
+    target = _modis_grid_template(city)
+    out = src.rio.reproject(
+        target.rio.crs,
+        transform=target.rio.transform(),
+        shape=target.shape,
+        resampling=Resampling.average,
+        nodata=np.nan,
+    )
+    out = out.where(np.isfinite(out))
+    out.name = data.name
+    out.attrs.update(getattr(data, "attrs", {}))
+    out.attrs.update(
+        native_resolution=MODIS_NATIVE_RESOLUTION,
+        native_resolution_m=MODIS_RESOLUTION_M,
+    )
     return out
 
 
