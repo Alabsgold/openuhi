@@ -14,7 +14,7 @@ from shapely.geometry import box
 if TYPE_CHECKING:
     import pandas as pd
 
-    from openuhi.config import AnalysisConfig, ReferenceConfig
+    from openuhi.config import AnalysisConfig, CityConfig, ReferenceConfig
     from openuhi.data.osm import UrbanLayers
 
 log = logging.getLogger("openuhi")
@@ -64,6 +64,83 @@ def uhi_intensity(lst: xr.DataArray, ndvi: xr.DataArray | None, ref: ReferenceCo
     out = lst - t_ref
     out.name = "uhi"
     out.attrs.update(units="degC", reference_temperature=t_ref, reference_method=method)
+    return out
+
+
+def night_reference_temperature(
+    lst_night: xr.DataArray,
+    ndvi: xr.DataArray | None,
+    ref: ReferenceConfig,
+    city: CityConfig,
+) -> tuple[float, str]:
+    """Temperatura de referencia fría para la LST nocturna MODIS.
+
+    Con ``green``, el NDVI y la LST nocturna se promedian en los píxeles nativos
+    de la rejilla sinusoidal MODIS (~926.6 m) y se eligen celdas MODIS cuyo NDVI
+    promedio es >= ``ndvi_min``. Así un píxel verde de 30 m dentro de una celda
+    MODIS mayormente construida no entra como referencia. Con ``percentile`` se
+    usa el percentil de la LST nocturna de la escena.
+    """
+    if ref.method == "green":
+        if ndvi is None:
+            raise ValueError("reference.method='green' requiere NDVI")
+        from openuhi.data import satellite as S
+
+        lst_cells = S.modis_pixel_average(lst_night, city)
+        ndvi_cells = S.modis_pixel_average(ndvi, city)
+        cool = lst_cells.where(ndvi_cells >= ref.ndvi_min)
+        n = int(cool.count())
+        if n >= MIN_REFERENCE_PIXELS:
+            return float(cool.median(skipna=True)), "green"
+        log.warning(
+            "Only %d MODIS 1 km pixels with NDVI >= %s (%d needed): "
+            "the reference is the %gth percentile of the scene instead",
+            n, ref.ndvi_min, MIN_REFERENCE_PIXELS, ref.percentile,
+        )
+    return float(np.nanpercentile(lst_night.values, ref.percentile)), "percentile"
+
+
+def uhi_intensity_night(
+    lst_night: xr.DataArray,
+    ndvi: xr.DataArray | None,
+    ref: ReferenceConfig,
+    city: CityConfig,
+) -> xr.DataArray:
+    """SUHI nocturno por píxel = LST nocturna - T_ref nocturna (°C)."""
+    t_ref, method = night_reference_temperature(lst_night, ndvi, ref, city)
+    out = lst_night - t_ref
+    out.name = "uhi_night"
+    out.attrs = {
+        **lst_night.attrs,
+        "units": "degC",
+        "reference_temperature": t_ref,
+        "reference_method": method,
+    }
+    return out
+
+
+def night_summary(uhi_night: xr.DataArray, lst_night: xr.DataArray) -> dict:
+    """Bloque ``summary.json`` de la capa nocturna opcional."""
+    values = uhi_night.values[np.isfinite(uhi_night.values)]
+    platform = lst_night.attrs.get("platform") or uhi_night.attrs.get("platform")
+    n_scenes = lst_night.attrs.get("n_scenes")
+    out = {
+        "platform": platform,
+        "platforms": [platform] if platform else [],
+        "n_scenes": n_scenes,
+        "source": lst_night.attrs.get("source") or uhi_night.attrs.get("source"),
+        "native_resolution": lst_night.attrs.get(
+            "native_resolution", uhi_night.attrs.get("native_resolution")
+        ),
+        "native_resolution_m": lst_night.attrs.get(
+            "native_resolution_m", uhi_night.attrs.get("native_resolution_m")
+        ),
+        "reference_temperature_c": round(float(uhi_night.attrs["reference_temperature"]), 2),
+        "reference_method": uhi_night.attrs["reference_method"],
+        "uhi_mean_c": round(float(values.mean()), 2) if values.size else None,
+        "uhi_p95_c": round(float(np.percentile(values, 95)), 2) if values.size else None,
+        "uhi_max_c": round(float(values.max()), 2) if values.size else None,
+    }
     return out
 
 

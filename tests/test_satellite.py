@@ -1,20 +1,28 @@
 import logging
 import sys
+from dataclasses import replace
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 import xarray as xr
 
+from openuhi.analysis import uhi as A
+from openuhi.config import NightConfig, ReferenceConfig
 from openuhi.data import satellite
 from openuhi.data.satellite import (
     KELVIN,
+    MODIS_NATIVE_RESOLUTION,
+    MODIS_RESOLUTION_M,
     _s2_offset,
     dn_to_celsius,
     emissivity_by_ndvi,
     fill_lst_gaps,
     landsat_qa_mask,
     lst_from_radiance,
+    modis_night_to_celsius,
+    modis_pixel_average,
+    modis_qc_night_mask,
     ndvi_from_bands,
 )
 from openuhi.pipeline import analyze
@@ -384,3 +392,246 @@ def test_fill_lst_gaps_leaves_complete_scenes_alone(city, rasters, monkeypatch):
     monkeypatch.setattr("odc.stac.load", lambda *a, **kw: pytest.fail("no debe descargar nada"))
     out, estimated = fill_lst_gaps(city, lst, ndvi, [])
     assert out is lst and estimated is None
+
+def _city_grid(city, resolution=30.0):
+    """Grilla regular de ``resolution`` m que cubre ``city.bbox`` en su CRS UTM."""
+    from pyproj import Transformer
+
+    transformer = Transformer.from_crs("EPSG:4326", city.crs, always_xy=True)
+    x0, y0, x1, y1 = city.bbox
+    corners = [
+        transformer.transform(lon, lat)
+        for lon in np.linspace(x0, x1, 9)
+        for lat in np.linspace(y0, y1, 9)
+    ]
+    xmin = min(x for x, _ in corners)
+    xmax = max(x for x, _ in corners)
+    ymin = min(y for _, y in corners)
+    ymax = max(y for _, y in corners)
+    nx = int(np.ceil((xmax - xmin) / resolution))
+    ny = int(np.ceil((ymax - ymin) / resolution))
+    xs = xmin + (np.arange(nx) + 0.5) * resolution
+    ys = ymax - (np.arange(ny) + 0.5) * resolution
+    return xs, ys
+
+
+def test_modis_night_to_celsius():
+    t = modis_night_to_celsius(xr.DataArray([0, 14500, 15000]))
+    assert np.isnan(t[0])
+    assert float(t[1]) == pytest.approx(16.85)
+    assert float(t[2]) == pytest.approx(15000 * 0.02 - 273.15)
+    assert t.attrs["units"] == "degC"
+
+
+def test_modis_qc_night_mask_keeps_qa_0_and_1_and_drops_error_gt_3k():
+    # QA 0/1/2/3 en bits 0-1; error 0/1/2/3 en bits 6-7; bits 2-5 no deciden.
+    qc = xr.DataArray(np.array([0, 1, 65, 2, 3, 128, 192, 193, 255, np.nan, 52]))
+    mask = modis_qc_night_mask(qc)
+    assert mask.values.tolist() == [
+        True,   # QA 0, error <= 1 K
+        True,   # QA 1, error <= 1 K
+        True,   # QA 1, error <= 2 K
+        False,  # QA 2 (sin LST por nubes)
+        False,  # QA 3 (sin LST por otros motivos)
+        True,   # QA 0, error <= 3 K
+        False,  # QA 0, error > 3 K
+        False,  # QA 1, error > 3 K
+        False,  # relleno 255
+        False,  # nodata/NaN
+        True,   # QA 0, error <= 1 K; bits 2-5 no importan
+    ]
+
+
+def test_search_lst_night_uses_collection_and_one_platform(city, monkeypatch):
+    aqua = SimpleNamespace(id="MYD11A1.A2025001.h12v12.061.1")
+    terra = SimpleNamespace(id="MOD11A1.A2025001.h12v12.061.1")
+    other = SimpleNamespace(id="OTRO.A2025001")
+    catalog = _FakeCatalog([aqua, terra, other])
+    monkeypatch.setattr(satellite, "_catalog", lambda: catalog)
+
+    assert satellite.search_lst_night(city) == [aqua]
+    assert satellite.search_lst_night(city, platform="terra") == [terra]
+    assert catalog.calls[0] == {
+        "collections": ["modis-11A1-061"],
+        "bbox": city.bbox,
+        "datetime": city.period.stac,
+    }
+    assert catalog.calls[1] == catalog.calls[0]
+
+
+def test_load_lst_night_without_scenes_raises(city, monkeypatch):
+    monkeypatch.setattr("odc.stac.load", lambda *a, **kw: pytest.fail("no debe descargar nada"))
+
+    with pytest.raises(RuntimeError, match="Sin escenas MODIS para test"):
+        satellite.load_lst_night(city, [])
+
+
+def test_load_lst_night_without_scenes_raises_for_other_platform(city, monkeypatch):
+    terra = SimpleNamespace(id="MOD11A1.A2025001.h12v12.061.1")
+    monkeypatch.setattr("odc.stac.load", lambda *a, **kw: pytest.fail("no debe descargar nada"))
+
+    with pytest.raises(RuntimeError, match="Sin escenas MODIS para test"):
+        satellite.load_lst_night(city, [terra])  # ciudad usa Aqua por defecto
+
+
+def test_load_lst_night_returns_celsius_qc_masked_median(city, monkeypatch):
+    aqua_items = [
+        SimpleNamespace(id=f"MYD11A1.A202500{i}.h12v12.061.1") for i in (1, 2, 3)
+    ]
+    terra_item = SimpleNamespace(id="MOD11A1.A2025002.h12v12.061.1")
+    celsius = np.array(
+        [
+            [[10.0, 20.0], [30.0, 40.0]],
+            [[12.0, 22.0], [32.0, 42.0]],
+            [[14.0, 24.0], [34.0, 44.0]],
+        ]
+    )
+    dn = np.rint((celsius + KELVIN) / satellite.MODIS_LST_SCALE).astype("uint16")
+    dn[0, 0, 1] = 0  # nodata/relleno en la escena 1
+    qc = np.zeros((3, 2, 2), dtype="uint8")
+    qc[:, 1, 0] = 192  # error de LST > 3 K en las tres escenas
+    qc[0, 1, 1] = 2  # sin LST por nubes
+    qc[1, 1, 1] = 3  # sin LST por otros motivos
+    qc[2, 1, 1] = 129  # QA 1, error <= 3 K: se conserva
+    ds = xr.Dataset(
+        {
+            "LST_Night_1km": (("time", "y", "x"), dn),
+            "QC_Night": (("time", "y", "x"), qc),
+        },
+        coords={"time": [0, 1, 2], "y": [6310005.0, 6309975.0], "x": [345015.0, 345045.0]},
+    )
+    calls = []
+
+    def fake_load(*args, **kwargs):
+        calls.append((args, kwargs))
+        return ds
+
+    monkeypatch.setattr("odc.stac.load", fake_load)
+
+    out = satellite.load_lst_night(city, [*aqua_items, terra_item])
+
+    np.testing.assert_allclose(
+        out.transpose("y", "x").values,
+        [[12.0, 23.0], [np.nan, 44.0]],
+        rtol=0,
+        atol=0.02,
+    )
+    assert out.name == "lst_night"
+    assert out.attrs["units"] == "degC"
+    assert out.attrs["n_scenes"] == 3
+    assert out.attrs["platform"] == "aqua"
+    assert out.attrs["source"] == "MODIS MOD11A1/MYD11A1 v6.1 LST_Night_1km"
+    assert out.attrs["native_resolution"] == MODIS_NATIVE_RESOLUTION
+    assert out.attrs["native_resolution_m"] == pytest.approx(MODIS_RESOLUTION_M)
+    assert calls[0][0] == (aqua_items,)
+    assert calls[0][1] == {
+        "bands": ["LST_Night_1km", "QC_Night"],
+        "bbox": city.bbox,
+        "crs": city.crs,
+        "resolution": city.analysis.resolution,
+        "groupby": "solar_day",
+        "chunks": {},
+    }
+
+
+def test_load_lst_night_uses_terra_from_config(city, monkeypatch):
+    terra_city = replace(
+        city,
+        analysis=replace(city.analysis, night=NightConfig(enabled=True, platforms=("terra",))),
+    )
+    terra_items = [SimpleNamespace(id=f"MOD11A1.A202500{i}.h12v12.061.1") for i in (1, 2)]
+    aqua_item = SimpleNamespace(id="MYD11A1.A2025001.h12v12.061.1")
+    dn = np.full((2, 2, 2), 14500, dtype="uint16")
+    qc = np.zeros((2, 2, 2), dtype="uint8")
+    ds = xr.Dataset(
+        {
+            "LST_Night_1km": (("time", "y", "x"), dn),
+            "QC_Night": (("time", "y", "x"), qc),
+        },
+        coords={"time": [0, 1], "y": [6310005.0, 6309975.0], "x": [345015.0, 345045.0]},
+    )
+    seen = []
+
+    def fake_load(items, **kwargs):
+        seen.append(items)
+        return ds
+
+    monkeypatch.setattr("odc.stac.load", fake_load)
+
+    out = satellite.load_lst_night(terra_city, [*terra_items, aqua_item])
+
+    assert seen == [terra_items]
+    assert out.attrs["platform"] == "terra"
+    assert out.attrs["n_scenes"] == 2
+    np.testing.assert_allclose(out.values, 16.85, atol=1e-4)
+
+
+def test_modis_pixel_average_reprojects_to_native_sinusoidal_grid(city):
+    xs, ys = _city_grid(city)
+    # Damero de 30 m: el promedio en cada píxel MODIS debe ser ~0.5, no 0.2 ni 0.8.
+    yy, xx = np.meshgrid(np.arange(ys.size), np.arange(xs.size), indexing="ij")
+    values = np.where((xx + yy) % 2 == 0, 0.2, 0.8).astype("float32")
+    data = xr.DataArray(values, coords={"y": ys, "x": xs}, dims=("y", "x"))
+    data = data.rio.write_crs(city.crs)
+
+    out = modis_pixel_average(data, city)
+
+    assert out.rio.transform().a == pytest.approx(MODIS_RESOLUTION_M)
+    assert out.rio.transform().e == pytest.approx(-MODIS_RESOLUTION_M)
+    assert "sinu" in out.rio.crs.to_proj4().lower()
+    assert out.attrs["native_resolution"] == MODIS_NATIVE_RESOLUTION
+    valid = out.values[np.isfinite(out.values)]
+    assert valid.size >= 50
+    assert float(np.median(valid)) == pytest.approx(0.5, abs=0.05)
+
+
+def test_night_green_reference_averages_ndvi_to_modis_pixels(city, monkeypatch):
+    monkeypatch.setattr(A, "MIN_REFERENCE_PIXELS", 20)
+    xs, ys = _city_grid(city)
+    ny, nx = ys.size, xs.size
+    yy, xx = np.meshgrid(np.arange(ny), np.arange(nx), indexing="ij")
+    left = xx < int(nx * 0.3)
+    checker = (xx + yy) % 2 == 0
+    ndvi = np.where(left | checker, 0.8, 0.1).astype("float32")
+    # En la mitad derecha, 30 m verdes (40 C) alternan con construido (20 C): el
+    # promedio MODIS queda en ~0.45 (< 0.5) y esa celda no debe usarse como verde.
+    lst = np.where(left, 15.0, np.where(checker, 40.0, 20.0)).astype("float32")
+    ndvi_da = xr.DataArray(ndvi, coords={"y": ys, "x": xs}, dims=("y", "x"))
+    lst_da = xr.DataArray(lst, coords={"y": ys, "x": xs}, dims=("y", "x"))
+    ndvi_da = ndvi_da.rio.write_crs(city.crs)
+    lst_da = lst_da.rio.write_crs(city.crs)
+
+    ndvi_cells = modis_pixel_average(ndvi_da, city)
+    lst_cells = modis_pixel_average(lst_da, city)
+    left_cells = ndvi_cells >= 0.6
+    right_cells = ndvi_cells <= 0.55
+    assert int(left_cells.sum()) >= 20
+    # La mitad derecha tiene NDVI promedio ~0.45 y la izquierda ~0.8.
+    assert float(ndvi_cells.where(right_cells).median(skipna=True)) == pytest.approx(0.45, abs=0.05)
+    assert float(ndvi_cells.where(left_cells).median(skipna=True)) == pytest.approx(0.8, abs=0.02)
+    expected = float(lst_cells.where(ndvi_cells >= 0.5).median(skipna=True))
+    assert expected == pytest.approx(15.0, abs=0.05)
+
+    ref = ReferenceConfig(method="green", ndvi_min=0.5)
+    t_ref, method = A.night_reference_temperature(lst_da, ndvi_da, ref, city)
+    assert method == "green"
+    assert t_ref == pytest.approx(expected)
+    # Si se usaran píxeles verdes de 30 m, los verdes calientes de la derecha
+    # subirían la referencia; el promedio a 1 km los excluye.
+    wrong = float(lst_da.where(ndvi_da >= 0.5).median(skipna=True))
+    assert wrong > 25.0
+
+    uhi = A.uhi_intensity_night(lst_da, ndvi_da, ref, city)
+    assert uhi.name == "uhi_night"
+    assert uhi.attrs["units"] == "degC"
+    assert uhi.attrs["reference_method"] == "green"
+
+
+def test_night_reference_falls_back_to_percentile_without_green_cells(city, rasters, caplog):
+    lst, ndvi = rasters
+    ref = ReferenceConfig(method="green", ndvi_min=0.5, percentile=10)
+    with caplog.at_level(logging.WARNING, logger="openuhi"):
+        t_ref, method = A.night_reference_temperature(lst, ndvi * 0, ref, city)
+    assert method == "percentile"
+    assert t_ref == pytest.approx(float(np.nanpercentile(lst.values, 10)))
+    assert "10th percentile" in caplog.text

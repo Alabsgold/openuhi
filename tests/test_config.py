@@ -4,6 +4,7 @@ import pytest
 
 from openuhi.config import (
     CityConfig,
+    NightConfig,
     Period,
     ReferenceConfig,
     list_cities,
@@ -119,3 +120,34 @@ def test_utm_epsg_rejects_out_of_range(lat, lon):
 ])
 def test_suggested_period(lat, today, start, end):
     assert suggested_period(lat, today) == Period(start, end)
+
+def test_night_defaults_off_and_aqua():
+    c = load_city("santiago")
+    assert c.analysis.night.enabled is False
+    assert c.analysis.night.platforms == ("aqua",)
+    assert c.analysis.night.platform == "aqua"
+
+
+def test_night_config_from_yaml_can_select_terra():
+    data = {
+        "name": "X", "slug": "x", "country": "AR",
+        "bbox": [-58.5, -34.7, -58.3, -34.5], "crs": "EPSG:32721",
+        "period": {"start": "2025-01-01", "end": "2025-02-01"},
+        "analysis": {"night": {"enabled": True, "platforms": ["terra"]}},
+    }
+    night = CityConfig.from_dict(data).analysis.night
+    assert night.enabled is True
+    assert night.platform == "terra"
+
+
+def test_night_config_rejects_mixing_terra_and_aqua():
+    with pytest.raises(ValueError, match="mezclar"):
+        NightConfig(enabled=True, platforms=("aqua", "terra"))
+    with pytest.raises(ValueError, match="mezclar"):
+        NightConfig(enabled=True, platforms=["terra", "aqua"])
+
+
+@pytest.mark.parametrize("platforms", [[], ["mars"]])
+def test_night_config_rejects_empty_or_unknown_platform(platforms):
+    with pytest.raises(ValueError, match="platforms"):
+        NightConfig(enabled=True, platforms=platforms)
